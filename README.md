@@ -23,7 +23,7 @@ on Jupiter actually returns, and writes up what it finds.
   prices say holders made from 4.51% (hSOL) to 6.15% (PSOL) in SOL.
 - **CoinGecko's price history needs the same care.** Checked day by day against the backing traced back through the
   year, JitoSOL's daily CoinGecko price was more than 3% off on 152 of the last 365 days (for weeks in June it sat at
-  exactly 1 SOL); across the 14 most-held tokens, 14% of days. Those days are left out of every yield on the page.
+  exactly 1 SOL); across the 14 most-held tokens, 13% of days. Those days are left out of every yield on the page.
 - **Leaving costs 0.05% in PSOL and 0.65% in BNSOL**, the second-largest pool, for 100 SOL worth sold on Jupiter;
   withdrawing through the pool costs its fee (0.1% for JitoSOL) and waits for the epoch to end.
 - **JitoSOL, BNSOL and JupSOL hold 52%** of the 45.4M liquid-staked SOL; 178 more tokens hold under 1,000 SOL each.
