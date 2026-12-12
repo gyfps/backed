@@ -27,10 +27,7 @@ jobs:
         with: { node-version: 22 }
       - name: Snapshot (pools, CoinGecko, Jupiter)
         run: node scripts/lst.mjs
-      - name: History (daily)
-        if: success()
-        run: node scripts/history.mjs
-      - name: Commit
+      - name: Commit snapshot
         if: always()
         run: |
           git config user.name backed-bot
@@ -39,6 +36,20 @@ jobs:
           git add data
           git diff --cached --quiet && exit 0
           git commit -qm "data $(date -u +%FT%H:%MZ)"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep 5; done
+          exit 1
+      - name: History (daily)
+        if: success() || failure()
+        run: node scripts/history.mjs
+      - name: Commit history
+        if: always()
+        run: |
+          git config user.name backed-bot
+          git config user.email backed-bot@users.noreply.github.com
+          [ -d data ] || exit 0
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -qm "history $(date -u +%FT%H:%MZ)"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep 5; done
           exit 1
       # GitHub's hourly schedule lags and skips on new repositories, so every run also starts the next

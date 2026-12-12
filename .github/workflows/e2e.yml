@@ -1,11 +1,6 @@
 name: e2e
 on:
   workflow_dispatch:
-    inputs:
-      video:
-        description: "Record a video"
-        type: boolean
-        default: false
   push:
     branches: [main]
     paths: ["web/**", ".github/workflows/e2e.yml"]
@@ -15,29 +10,27 @@ concurrency: { group: e2e, cancel-in-progress: true }
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    env:
+      DEMO_OWNER: ${{ vars.DEMO_OWNER }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: npm ci && npm test && npm run build
+      - run: npm ci && npm test && npm run lint && npm run build
         working-directory: web
       - run: npx playwright install --with-deps chromium
         working-directory: web
-      - name: A real wallet that holds tokenized stocks
-        run: echo "DEMO_OWNER=CckkBNtGaSb61k4y1uzG7WFgerhExf7b82Z8NU4ipFX4" >> "$GITHUB_ENV"  # a real holder of ~16 tokenized stocks (web/src/ui/Portfolio.tsx EXAMPLE)
       - name: Run
         working-directory: web
-        env:
-          VIDEO: ${{ github.event.inputs.video == 'true' && '1' || '' }}
         run: |
           npx vite preview --port 4173 --strictPort &
           sleep 3
           node e2e/run.mjs
-      - name: Publish to the e2e branch
+      - name: Publish screenshots to the e2e branch
         if: always()
         run: |
-          cd web/e2e/out && echo "$DEMO_OWNER" > owner.txt
+          cd web/e2e/out
           git init -q -b e2e && git add -A
-          git -c user.name=allot-bot -c user.email=allot-bot@users.noreply.github.com commit -qm "e2e ${{ github.run_id }}" || true
+          git -c user.name=backed-bot -c user.email=backed-bot@users.noreply.github.com commit -qm "e2e ${{ github.run_id }}" || true
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" e2e
