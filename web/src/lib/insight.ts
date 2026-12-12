@@ -33,15 +33,19 @@ export function chainYield(points: [number, number, number][] | undefined, epoch
 
 /**
  * The yield the page ranks by: the longest on-chain window available, else the last epoch, else
- * (for Marinade, whose state keeps no previous-epoch figure) 30 days of CoinGecko's token/SOL price.
+ * (for Marinade, whose state keeps no previous-epoch figure) a year of CoinGecko's token/SOL price.
  */
 export function bestYield(l: Lst, rates: Rates, epochsPerYear: number, h?: History) {
   const c = chainYield(rates.series[l.mint], epochsPerYear);
   if (c) return { apy: c.apy, label: `last ${c.epochs} epochs` };
   // A pool that skipped its epoch update shows no growth at all: that is missing data, not a 0% yield.
   if (l.epochApy != null && l.epochApy > 0.001) return { apy: l.epochApy, label: 'last epoch' };
-  const m = realized(h?.ratio[l.mint], 30);
-  return m == null ? null : { apy: m, label: 'last 30 days, from price' };
+  // Daily prices are noisy over weeks, so take the longest window there is.
+  for (const [days, label] of [[365, 'last year, from price'], [90, 'last 90 days, from price']] as const) {
+    const m = realized(h?.ratio[l.mint], days);
+    if (m != null) return { apy: m, label };
+  }
+  return null;
 }
 
 export const STALE_BPS = 300; // a CoinGecko price more than 3% away from the backing is not a market view
@@ -128,4 +132,15 @@ export function note(l: Lst, s: Snapshot, h: History, r: Rates): string {
   const ex = l.exit?.['100'];
   if (ex) out.push(`Selling 100 SOL worth on Jupiter returns ${(100 * (1 - ex.bps / 1e4)).toFixed(2)} SOL.`);
   return out.join(' ');
+}
+
+/**
+ * The yield two pools are compared on before suggesting a switch: a year of realized yield when
+ * both have one (it smooths out lucky epochs), otherwise the on-chain figure for both.
+ */
+export function comparable(a: Lst, b: Lst, rates: Rates, epochsPerYear: number, h: History) {
+  const ya = realized(h.ratio[a.mint], 365), yb = realized(h.ratio[b.mint], 365);
+  if (ya != null && yb != null) return { a: ya, b: yb, label: 'over the last year' };
+  const ba = bestYield(a, rates, epochsPerYear, h), bb = bestYield(b, rates, epochsPerYear, h);
+  return ba && bb ? { a: ba.apy, b: bb.apy, label: ba.label === bb.label ? `over the ${ba.label}` : 'on the latest figures' } : null;
 }

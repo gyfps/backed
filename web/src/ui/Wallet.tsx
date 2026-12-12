@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Wallet as StdWallet } from '@wallet-standard/base';
 import type { History, Lst, Rates, Snapshot } from '../lib/data';
-import { bestYield, switchMath, type Switch } from '../lib/insight';
+import { bestYield, comparable, realized, switchMath, type Switch } from '../lib/insight';
 import { execute, holdings, order, type Holdings, type Order } from '../lib/jupiter';
 import { bytesToB64, b64ToBytes, connect, disconnect, onWallets, signAll, type Connected } from '../lib/wallet';
 
@@ -45,16 +45,20 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
       .sort((a, b) => b.sol - a.sol);
   }, [h, snap, rates, epy, hist]);
 
-  // The switch target: the best-paying pool that is large and cheap to trade in and out of.
+  // The switch target: the best-paying pool that is large and cheap to trade in and out of, ranked
+  // on a year of realized yield where there is one (one lucky epoch is not a reason to move).
   const target = useMemo(() => {
     const ok = snap.lsts
       .filter((l) => l.tvlSol > 300_000 && (l.exit?.['100']?.bps ?? 1e9) < 30)
-      .map((l) => ({ l, apy: bestYield(l, rates, epy, hist)?.apy ?? null }))
+      .map((l) => ({ l, apy: realized(hist.ratio[l.mint], 365) ?? bestYield(l, rates, epy, hist)?.apy ?? null }))
       .filter((x) => x.apy != null) as { l: Lst; apy: number }[];
-    // A one-epoch spike is not a yield to move for: rank only pools near the pack.
     const med = [...ok].sort((a, b) => a.apy - b.apy)[ok.length >> 1]?.apy ?? 0;
     return ok.filter((x) => x.apy < med * 1.35).sort((a, b) => b.apy - a.apy)[0] ?? null;
   }, [snap, rates, epy, hist]);
+  const switchFrom = target ? held
+    .filter((x) => x.l.mint !== target.l.mint && x.sol >= 0.5)
+    .map((x) => ({ x, c: comparable(x.l, target.l, rates, epy, hist) }))
+    .find((v) => v.c && v.c.b - v.c.a > 0.0015) as { x: (typeof held)[number]; c: NonNullable<ReturnType<typeof comparable>> } | undefined : undefined;
 
   const total = held.reduce((a, x) => a + x.sol, 0);
   const earn = held.reduce((a, x) => a + x.sol * (x.apy ?? 0), 0);
@@ -106,9 +110,10 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
               {held.some((x) => x.apy == null) && ' (tokens without a measured yield are left out)'}.
               {h.sol > 0.05 && <> Another {sol(h.sol)} SOL sits unstaked and earns nothing.</>}
             </p>
-            {target && held.filter((x) => x.l.mint !== target.l.mint && x.apy != null && x.apy < target.apy).slice(0, 1).map((x) => (
-              <SwitchBox key={x.l.mint} from={x.l} raw={x.raw} solValue={x.sol} apyFrom={x.apy!} to={target.l} apyTo={target.apy} conn={conn} />
-            ))}
+            {target && switchFrom && (
+              <SwitchBox key={switchFrom.x.l.mint} from={switchFrom.x.l} raw={switchFrom.x.raw} solValue={switchFrom.x.sol}
+                apyFrom={switchFrom.c.a} to={target.l} apyTo={switchFrom.c.b} basis={switchFrom.c.label} conn={conn} />
+            )}
           </>
         ) : (
           <p className="say">
@@ -121,8 +126,8 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
   );
 }
 
-function SwitchBox({ from, raw, solValue, apyFrom, to, apyTo, conn }: {
-  from: Lst; raw: bigint; solValue: number; apyFrom: number; to: Lst; apyTo: number; conn: Connected | null;
+function SwitchBox({ from, raw, solValue, apyFrom, to, apyTo, basis, conn }: {
+  from: Lst; raw: bigint; solValue: number; apyFrom: number; to: Lst; apyTo: number; basis: string; conn: Connected | null;
 }) {
   const [o, setO] = useState<Order | null>(null);
   const [m, setM] = useState<Switch | null>(null);
@@ -160,10 +165,10 @@ function SwitchBox({ from, raw, solValue, apyFrom, to, apyTo, conn }: {
       <h3>Move {from.symbol} to {to.symbol}?</h3>
       {m ? (
         <p>
-          {to.symbol} paid {pc(apyTo)} against {pc(apyFrom)} for {from.symbol}: {sol(m.gainSolYear)} SOL more a year on {sol(solValue)} SOL.
+          {to.symbol} paid {pc(apyTo)} against {pc(apyFrom)} for {from.symbol} {basis}: {sol(m.gainSolYear)} SOL more a year on {sol(solValue)} SOL.
           Swapping now costs {pc(Math.max(0, m.costBps) / 1e4)} of backing
           {m.breakEvenDays != null && <>, which the higher yield repays in <b>{m.breakEvenDays < 1 ? 'under a day' : `${Math.ceil(m.breakEvenDays)} days`}</b></>}.
-          Yields move every epoch, so this is a reading, not a promise.
+          Past yield is a reading, not a promise.
         </p>
       ) : state === 'error' ? <p className="bad">{msg}</p> : <p className="muted">Asking Jupiter for a quote…</p>}
       {conn && m && state !== 'done' && (
