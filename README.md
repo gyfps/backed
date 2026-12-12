@@ -2,7 +2,7 @@
 
 **What every Solana liquid staking token is backed by, really pays, and costs to leave.**
 
-Live: **https://gyfps.github.io/backed/** · Demo video: _see below_ · Track: CoinGecko × Superteam Long Tail, Analytics, Data & Media
+Live: **https://gyfps.github.io/backed/** · Demo video (2:33): https://x.com/edklwdjagio/status/2131746041032503654 · Track: CoinGecko × Superteam Long Tail, Analytics, Data & Media
 
 A liquid staking token (JitoSOL, mSOL, JupSOL, dSOL and 60 more) is a claim on a stake pool. Its true value is not on a
 price chart: it sits in an account on Solana, as SOL under management divided by tokens in circulation. Every hour
