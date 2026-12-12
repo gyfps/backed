@@ -32,6 +32,14 @@ export default function App() {
     return () => removeEventListener('hashchange', on);
   }, []);
 
+  // A shared link (#t=JitoSOL) opens that token's detail once the snapshot is in.
+  const [linked] = useState(open);
+  useEffect(() => {
+    if (!snap || !linked) return;
+    const l = snap.lsts.find((x) => x.symbol === linked);
+    if (l) requestAnimationFrame(() => document.getElementById(`row-${l.mint}`)?.scrollIntoView({ block: 'start' }));
+  }, [snap, linked]);
+
   const pick = (l: Lst | null) => {
     history.replaceState(null, '', l ? `#t=${encodeURIComponent(l.symbol)}` : location.pathname + location.search);
     setOpen(l?.symbol ?? null);
@@ -72,7 +80,7 @@ export default function App() {
     };
     return k(a) - k(b);
   });
-  const shown = all ? sorted : sorted.slice(0, 20);
+  const shown = all ? sorted : sorted.filter((r, i) => i < 20 || r.l.symbol === open);
   const th = (key: SortKey, label: string, cls = 'num') => (
     <th className={cls} aria-sort={sort === key ? 'descending' : undefined}>
       <button className={sort === key ? 'sort on' : 'sort'} onClick={() => setSort(key)}>{label}</button>
