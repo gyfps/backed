@@ -12,9 +12,9 @@ const OWNER = process.env.DEMO_OWNER || '';
 const out = 'e2e/demo';
 await mkdir(`${out}/frames`, { recursive: true });
 
-const W = 1600, H = 750; // frames come out at 1920×900; the caption band adds 180 px below
+const W = 1280, H = 600; // frames come out at 1920×900; the caption band adds 180 px below
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.2 });
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5 });
 if (OWNER) {
   await ctx.addInitScript((owner) => {
     const account = { address: owner, publicKey: new Uint8Array(32), chains: ['solana:mainnet'], features: ['solana:signTransaction'] };
@@ -48,10 +48,10 @@ cdp.on('Page.screencastFrame', async ({ data, sessionId }) => {
 
 const OVERLAY = `
   .demo-ring{outline:3px solid #2445b5 !important;outline-offset:6px;border-radius:2px}
-  #demo-card{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;justify-content:center;padding:0 140px;color:#19212b}
-  #demo-card .m{font:600 54px/1 'Newsreader',serif;letter-spacing:-.02em;padding-bottom:22px;border-bottom:2px solid #19212b;margin-bottom:44px}
-  #demo-card h1{font:500 68px/1.06 'Newsreader',serif;letter-spacing:-.02em;margin:0 0 26px;max-width:15em}
-  #demo-card p{font:400 28px/1.4 'Source Sans 3',sans-serif;color:#4b5562;margin:0}
+  #demo-card{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;justify-content:center;padding:0 110px;color:#19212b}
+  #demo-card .m{font:600 44px/1 'Newsreader',serif;letter-spacing:-.02em;padding-bottom:22px;border-bottom:2px solid #19212b;margin-bottom:44px}
+  #demo-card h1{font:500 56px/1.06 'Newsreader',serif;letter-spacing:-.02em;margin:0 0 26px;max-width:15em}
+  #demo-card p{font:400 23px/1.4 'Source Sans 3',sans-serif;color:#4b5562;margin:0}
 `;
 const captions = [];
 const cap = async (html) => { captions.push([Date.now() / 1000, html ?? null]); };

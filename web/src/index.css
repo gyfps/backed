@@ -108,7 +108,7 @@ b, strong { font-weight: 600; }
 .league tbody tr:not(.detail-row) { cursor: pointer; }
 .league tbody tr:not(.detail-row):hover { background: var(--wash); }
 .league tr.open { background: var(--wash); }
-.sort { all: unset; cursor: pointer; }
+.sort { all: unset; cursor: pointer; user-select: none; }
 .sort:hover { color: var(--ink); }
 .sort.on { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .tok { all: unset; display: flex; align-items: center; gap: 10px; cursor: pointer; }

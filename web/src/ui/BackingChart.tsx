@@ -86,7 +86,7 @@ export function YieldRows({ items, base, commission, onPick }: { items: { l: Lst
             <rect x={0} y={y - rowH / 2} width={W} height={rowH} className="hit" />
             <text x={L - 12} y={y + 4} textAnchor="end" className="sym">{i.l.symbol}</text>
             <circle cx={x(Math.min(i.apy, hi))} cy={y} r={4.6} className="chain" />
-            <text x={x(Math.min(i.apy, hi)) + 10} y={y + 4} className={spike(i.apy) ? 'val spike' : 'val'}>{(i.apy * 100).toFixed(2)}%{spike(i.apy) ? ', one epoch' : ''}</text>
+            <text x={x(Math.min(i.apy, hi)) + 10} y={y + 4} className={spike(i.apy) ? 'val spike' : 'val'}>{(i.apy * 100).toFixed(2)}%{spike(i.apy) ? ', one epoch' : i.label.includes('price') ? ', past year' : ''}</text>
           </g>
         );
       })}

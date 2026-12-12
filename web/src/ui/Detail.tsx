@@ -70,7 +70,7 @@ export function Detail({ l, snap, hist, rates, onClose }: { l: Lst; snap: Snapsh
           <dt>Backing</dt><dd>{l.backing.toFixed(6)} SOL</dd>
           <dt>Previous epoch</dt><dd>{l.lastBacking ? `${l.lastBacking.toFixed(6)} SOL` : '—'}</dd>
           <dt>Yield</dt><dd>{y ? `${pc(y.apy)} (${y.label})` : '—'}</dd>
-          <dt>Last 90 days</dt><dd>{pc(realized(series, 90))} a year</dd>
+          <dt>Last 90 days</dt><dd>{realized(series, 90) != null ? `${pc(realized(series, 90))} a year, from price` : '—'}</dd>
           <dt>In circulation</dt><dd>{l.supply.toLocaleString('en-US', { maximumFractionDigits: 0 })} {l.symbol}</dd>
           <dt>Pool fee</dt><dd>{l.fees ? `${pc(l.fees.epoch, 1)} of rewards` : '—'}</dd>
           <dt>Withdrawal fee</dt><dd>{withdrawBps(l) != null ? pc(withdrawBps(l)! / 1e4, 2) : '—'}</dd>
