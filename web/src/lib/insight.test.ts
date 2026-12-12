@@ -56,3 +56,21 @@ describe('switching pools', () => {
     expect(switchMath(lst({}), lst({}), 100, 0.06, 0.05, 10).breakEvenDays).toBeNull();
   });
 });
+
+describe('CoinGecko history check', () => {
+  it('drops and counts days that stray from the traced-back backing', async () => {
+    const { cleanHistory } = await import('./insight');
+    const now = Date.UTC(2026, 11, 12) / 1000;
+    const series: [number, number][] = Array.from({ length: 100 }, (_, i) => {
+      const t = now - (99 - i) * DAY;
+      const fair = 1.3 / 1.05 ** ((now - t) / (365.25 * DAY));
+      return [t, i % 10 === 0 ? fair * 0.9 : fair]; // every tenth day 10% low
+    });
+    const l = lst({ mint: 'j', backing: 1.3, epochApy: 0.05 });
+    const s = { updated: new Date(now * 1000).toISOString(), epoch: { epochsPerYear: 340 }, lsts: [l] } as unknown as Snapshot;
+    const { hist, quality } = cleanHistory(s, { updated: '', ratio: { j: series } }, { updated: '', series: {} });
+    expect(quality.j).toMatchObject({ days: 100, off: 10 });
+    expect(quality.j.worst).toBeCloseTo(-0.1, 6);
+    expect(hist.ratio.j).toHaveLength(90);
+  });
+});

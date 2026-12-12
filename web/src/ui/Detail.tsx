@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import type { History, Lst, Rates, Snapshot } from '../lib/data';
-import { bestYield, note, realized, STALE_BPS, withdrawBps } from '../lib/insight';
+import { backcast, bestYield, note, realized, STALE_BPS, STRAY, withdrawBps, type Quality } from '../lib/insight';
 import { readBacking, type Reading } from '../lib/chain';
 import { order, SOL } from '../lib/jupiter';
 import { LineChart } from './Chart';
@@ -11,7 +11,7 @@ import { LineChart } from './Chart';
 const pc = (x: number | null | undefined, d = 2) => (x == null || !isFinite(x) ? '—' : `${(x * 100).toFixed(d)}%`);
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-export function Detail({ l, snap, hist, rates, onClose }: { l: Lst; snap: Snapshot; hist: History; rates: Rates; onClose: () => void }) {
+export function Detail({ l, snap, hist, raw, quality, rates, onClose }: { l: Lst; snap: Snapshot; hist: History; raw: History; quality?: Quality; rates: Rates; onClose: () => void }) {
   const [reading, setReading] = useState<Reading | null>(null);
   const [readErr, setReadErr] = useState('');
   const [reading_, setBusy] = useState(false);
@@ -53,9 +53,12 @@ export function Detail({ l, snap, hist, rates, onClose }: { l: Lst; snap: Snapsh
     try { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   };
 
-  const chart = series && series.length > 20 ? [
-    { name: 'CoinGecko price in SOL', color: 'var(--gecko)', points: series.map(([t, v]) => ({ t, value: v })) },
-    ...(rates.series[l.mint]?.length ? [{ name: 'On-chain backing', color: 'var(--chain)', points: rates.series[l.mint].map(([, v, t]) => ({ t, value: v })) }] : []),
+  const rawSeries = raw.ratio[l.mint];
+  const tNow = Date.parse(snap.updated) / 1000;
+  const traceApy = Math.min(bestYield(l, rates, snap.epoch.epochsPerYear)?.apy ?? 0.055, 0.08);
+  const chart = rawSeries && rawSeries.length > 20 ? [
+    { name: 'CoinGecko price in SOL', color: 'var(--gecko)', points: rawSeries.map(([t, v]) => ({ t, value: v })) },
+    { name: 'Backing, traced back', color: 'var(--chain)', dash: true, points: [rawSeries[0][0], tNow].map((t) => ({ t, value: backcast(l.backing, traceApy, tNow, t) })) },
   ] : null;
 
   return (
@@ -117,7 +120,12 @@ export function Detail({ l, snap, hist, rates, onClose }: { l: Lst; snap: Snapsh
         <div className="detail-chart" onClick={(e) => e.stopPropagation()}>
           <h4>CoinGecko's {l.symbol}/SOL price over the last year</h4>
           <LineChart series={chart} height={200} money={(v) => v.toFixed(3)} />
-          <p className="small muted">The slope is the yield holders got, as priced by the market. Hourly on-chain readings are drawn in blue as they accumulate.</p>
+          <p className="small muted">
+            Green: CoinGecko's daily {l.symbol} price divided by its SOL price. Dashed blue: today's backing traced back at {pc(traceApy)} a year.
+            {quality && quality.off > 0
+              ? ` CoinGecko strayed more than ${STRAY * 100}% from it on ${quality.off} of ${quality.days} days; those days are left out of the yields above.`
+              : ' CoinGecko stayed within 3% of it every day.'}
+          </p>
         </div>
       )}
       {l.pools && l.pools.length > 0 && (

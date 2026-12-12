@@ -144,10 +144,21 @@ await amt.click(); await amt.fill(''); await amt.pressSequentially('5000', { del
 await cap('Price an exit of any size, <b>live from Jupiter</b>, against the backing.');
 await page.locator('.tool .result', { hasText: 'Jupiter returns' }).waitFor({ timeout: 60_000 }).catch(() => {});
 await wait(5500);
-if (await page.locator('.detail-chart').count()) {
-  await scrollTo('.detail-chart', 'center'); await wait(900);
-  await cap("A year of <b>CoinGecko's price history</b> as SOL per token. Its slope is the yield holders got.");
-  await wait(6000);
+await page.getByRole('button', { name: 'Close' }).click(); await wait(500);
+const jito = page.locator('.league tbody tr', { hasText: 'JitoSOL' }).first();
+if (await jito.count()) {
+  await jito.click(); await page.locator('.detail').waitFor(); await wait(400);
+  if (await page.locator('.detail-chart').count()) {
+    await scrollTo('.detail-chart', 'center'); await wait(1000);
+    const off = (await text('.detail-chart .small')).match(/on (\d+) of (\d+) days/);
+    await ring('.detail-chart');
+    await cap(off
+      ? `CoinGecko's own history, checked against the chain: JitoSOL's daily price was <b>more than 3% off on ${off[1]} of ${off[2]} days</b>.`
+      : "CoinGecko's own history, checked day by day against the chain.");
+    await wait(7500);
+    await cap('Those days are left out before any yield is computed. The <b>backing only rises</b>; a price that dives is the feed, not the token.');
+    await wait(6500); await ring(null);
+  }
 }
 await page.getByRole('button', { name: 'Close' }).click(); await wait(500);
 

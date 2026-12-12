@@ -144,3 +144,36 @@ export function comparable(a: Lst, b: Lst, rates: Rates, epochsPerYear: number, 
   const ba = bestYield(a, rates, epochsPerYear, h), bb = bestYield(b, rates, epochsPerYear, h);
   return ba && bb ? { a: ba.apy, b: bb.apy, label: ba.label === bb.label ? `over the ${ba.label}` : 'on the latest figures' } : null;
 }
+
+const YEAR = 365.25 * DAY;
+export const STRAY = 0.03; // a daily CoinGecko price more than 3% from SOL × backing
+
+/** The backing at time `t`, traced back from today's reading at a constant yield. */
+export const backcast = (backing: number, apy: number, tNow: number, t: number) => backing / Math.pow(1 + apy, (tNow - t) / YEAR);
+
+export interface Quality { days: number; off: number; worst: number }
+
+/**
+ * CoinGecko's daily token/SOL price checked against the backing traced back through the year.
+ * Days it strays by more than 3% are dropped before any yield is read off the series, and counted:
+ * how often a token's CoinGecko price could not be taken at face value.
+ */
+export function cleanHistory(s: Snapshot, h: History, rates: Rates): { hist: History; quality: Record<string, Quality> } {
+  const out: History = { updated: h.updated, ratio: {} };
+  const quality: Record<string, Quality> = {};
+  for (const l of s.lsts) {
+    const series = h.ratio[l.mint];
+    if (!series?.length) continue;
+    const apy = bestYield(l, rates, s.epoch.epochsPerYear)?.apy ?? 0.055;
+    const tNow = Date.parse(s.updated) / 1000;
+    let off = 0, worst = 0;
+    out.ratio[l.mint] = series.filter(([t, r]) => {
+      const dev = r / backcast(l.backing, Math.min(apy, 0.08), tNow, t) - 1;
+      if (Math.abs(dev) > Math.abs(worst)) worst = dev;
+      if (Math.abs(dev) > STRAY) { off++; return false; }
+      return true;
+    });
+    quality[l.mint] = { days: series.length, off, worst };
+  }
+  return { hist: out, quality };
+}

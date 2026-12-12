@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadHistory, loadRates, loadSnapshot, type History, type Lst, type Rates, type Snapshot } from './lib/data';
-import { bestYield, epochHoursLeft, mispriced, ranks, realized, share, STALE_BPS, withdrawBps } from './lib/insight';
+import { bestYield, cleanHistory, STRAY, epochHoursLeft, mispriced, ranks, realized, share, STALE_BPS, withdrawBps } from './lib/insight';
 import { ago, usdShort } from './lib/format';
 import { BackingChart, YieldRows } from './ui/BackingChart';
 import { Detail } from './ui/Detail';
@@ -14,7 +14,7 @@ const solFmt = (x: number) =>
 
 export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [hist, setHist] = useState<History>({ updated: '', ratio: {} });
+  const [rawHist, setHist] = useState<History>({ updated: '', ratio: {} });
   const [rates, setRates] = useState<Rates>({ updated: '', series: {} });
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.hash.slice(1)).get('t'));
@@ -46,6 +46,9 @@ export default function App() {
     if (l) requestAnimationFrame(() => document.getElementById(`row-${l.mint}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   };
 
+  // CoinGecko days that stray from the backing are set aside before any yield is read from them.
+  const { hist, quality } = useMemo(() => (snap ? cleanHistory(snap, rawHist, rates) : { hist: rawHist, quality: {} }), [snap, rawHist, rates]);
+
   const view = useMemo(() => {
     if (!snap) return null;
     const epy = snap.epoch.epochsPerYear;
@@ -55,13 +58,16 @@ export default function App() {
     const q = (f: number) => apys[Math.min(apys.length - 1, Math.floor(f * apys.length))];
     const spike = [...withYield].sort((a, b) => b.y.apy - a.y.apy)[0];
     const exits = snap.lsts.filter((l) => l.tvlSol > 300_000 && l.exit?.['100']).map((l) => ({ l, bps: l.exit!['100']!.bps })).sort((a, b) => a.bps - b.bps);
-    return { rows, withYield, apys, q, spike, exits, mis: mispriced(snap), sh: share(snap), hours: epochHoursLeft(snap) };
-  }, [snap, hist, rates]);
+    const qs = Object.entries(quality).map(([mint, q]) => ({ l: snap.lsts.find((x) => x.mint === mint)!, ...q })).filter((x) => x.l && x.days > 300);
+    const strayed = { off: qs.reduce((a, x) => a + x.off, 0), days: qs.reduce((a, x) => a + x.days, 0), tokens: qs.length,
+      top: qs.filter((x) => x.off > 0).sort((a, b) => b.l.tvlSol - a.l.tvlSol)[0] };
+    return { rows, withYield, apys, q, spike, exits, strayed, mis: mispriced(snap), sh: share(snap), hours: epochHoursLeft(snap) };
+  }, [snap, hist, rates, quality]);
 
   if (err) return <main className="page"><Masthead /><p className="lede">The snapshot did not load ({err}). Reload in a minute.</p></main>;
   if (!snap || !view) return <main className="page"><Masthead /><p className="lede muted">Reading the latest snapshot…</p></main>;
 
-  const { rows, withYield, apys, q, spike, exits, mis, sh, hours } = view;
+  const { rows, withYield, apys, q, spike, exits, strayed, mis, sh, hours } = view;
   const years = rows.filter((r) => r.year != null && r.l.tvlSol > 300_000).sort((a, b) => a.year! - b.year!) as { l: Lst; year: number }[];
   const base = snap.network.nativeApy;
   const top = snap.lsts[0];
@@ -101,7 +107,8 @@ export default function App() {
           <h1>{words(snap.lsts.length, true)} Solana staking tokens, and what each one is really worth.</h1>
         )}
         <p className="lede">
-          Liquid staking tokens hold {solFmt(sh.total)} SOL. Each one is a claim on a stake pool, so its true
+          Liquid staking tokens hold {solFmt(sh.total)} SOL, {pc(sh.top3Share, 0)} of it in {list(snap.lsts.slice(0, 3).map((l) => l.symbol))}.
+          Each one is a claim on a stake pool, so its true
           value sits in an account on chain, not on a price chart. Every hour this page reads those accounts for{' '}
           {snap.lsts.length} tokens and sets them against CoinGecko's price and what a sale on Jupiter actually returns.
         </p>
@@ -145,10 +152,14 @@ export default function App() {
             ({pc((withdrawBps(top) ?? 0) / 1e4, 1)} for {top.symbol}) and waits {hours < 1 ? 'under an hour' : `about ${Math.round(hours)} hours`} for this epoch to end.
           </p>
         )}
-        <p>
-          {list(snap.lsts.slice(0, 3).map((l) => l.symbol))} hold <strong>{pc(sh.top3Share, 0)}</strong> of the {solFmt(sh.total)} liquid-staked SOL
-          tracked here. Another {snap.small.length} tokens in the list hold under 1,000 SOL each.
-        </p>
+        {strayed.tokens > 2 && strayed.top && (
+          <p>
+            CoinGecko's price history needs the same care. Checked day by day against the backing, the daily price of{' '}
+            {strayed.top.l.symbol}, the {largest(snap.lsts.indexOf(strayed.top.l) + 1)} token, was more than {STRAY * 100}% off on{' '}
+            <strong>{strayed.top.off} of the last {strayed.top.days} days</strong>; across the {strayed.tokens} most-held tokens,{' '}
+            {pc(strayed.off / strayed.days, 0)} of days. Those days are left out of every yield on this page.
+          </p>
+        )}
       </section>
 
       <section className="block" id="backing">
@@ -216,7 +227,7 @@ export default function App() {
                       <td className="num">{ex ? (100 * (1 - ex.bps / 1e4)).toFixed(2) : <span className="muted">no route</span>}</td>
                     </tr>
                     {isOpen && (
-                      <tr className="detail-row"><td colSpan={8}><Detail l={l} snap={snap} hist={hist} rates={rates} onClose={() => pick(null)} /></td></tr>
+                      <tr className="detail-row"><td colSpan={8}><Detail l={l} snap={snap} hist={hist} raw={rawHist} quality={quality[l.mint]} rates={rates} onClose={() => pick(null)} /></td></tr>
                     )}
                   </FragmentRow>
                 );

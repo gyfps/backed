@@ -21,6 +21,9 @@ on Jupiter actually returns, and writes up what it finds.
 - **Half the pools over 50,000 SOL paid 4.91% to 5.45% a year last epoch, after fees.** New issuance alone pays 5.42%
   before validator commission (median 5%) and the pool's cut (0% to 20% of rewards). Over the last year, CoinGecko's
   prices say holders made from 4.51% (hSOL) to 6.15% (PSOL) in SOL.
+- **CoinGecko's price history needs the same care.** Checked day by day against the backing traced back through the
+  year, JitoSOL's daily CoinGecko price was more than 3% off on 152 of the last 365 days (for weeks in June it sat at
+  exactly 1 SOL); across the 14 most-held tokens, 14% of days. Those days are left out of every yield on the page.
 - **Leaving costs 0.05% in PSOL and 0.65% in BNSOL**, the second-largest pool, for 100 SOL worth sold on Jupiter;
   withdrawing through the pool costs its fee (0.1% for JitoSOL) and waits for the epoch to end.
 - **JitoSOL, BNSOL and JupSOL hold 52%** of the 45.4M liquid-staked SOL; 178 more tokens hold under 1,000 SOL each.
@@ -48,7 +51,7 @@ The page rewrites these sentences from each new snapshot, so the numbers above w
 | --- | --- |
 | `/coins/list?include_platform=true` | Map each LST mint to its CoinGecko id (several old listings can share a mint; the most traded wins) |
 | `/coins/markets?ids=…` | USD price, market cap, volume, 24 h change and image for every listed LST and for SOL; SOL's total supply for the issuance yield |
-| `/coins/{id}/market_chart?days=365` | A year of daily prices for each LST and for SOL, turned into a token/SOL ratio: its slope is the yield holders actually got, as priced by the market (90-day and 1-year figures, detail chart) |
+| `/coins/{id}/market_chart?days=365` | A year of daily prices for each LST and for SOL, turned into a token/SOL ratio and checked day by day against the backing traced back through the year: days more than 3% off are counted (a data-quality figure per token) and dropped; the rest gives the yield holders actually got (90-day and 1-year figures, detail chart) |
 | GeckoTerminal `/networks/solana/tokens/multi/{mints}?include=top_pools` (CoinGecko's on-chain API) | Where each token trades and how deep its pools are |
 
 CoinGecko is also what the main finding is about: dividing its USD price by its SOL price and by the on-chain backing
@@ -81,7 +84,8 @@ The data job runs on the keyless public API; set `COINGECKO_API_KEY` (Demo or Pr
 | --- | --- |
 | Backing | Pool lamports ÷ pool token supply, read from the pool account (mSOL: Marinade's `msol_price` / 2³²) |
 | Yield | (backing ÷ previous-epoch backing) ^ epochs per year − 1, after the pool's fee; epochs per year from the measured slot time |
-| 1-year, 90 days | Change of CoinGecko's token/SOL price ratio, annualized; shown only where that price agrees with the chain |
+| 1-year, 90 days | Change of CoinGecko's token/SOL price ratio, annualized, after dropping days more than 3% from the traced-back backing |
+| Days off | Days on which CoinGecko's token/SOL ratio was more than 3% from today's backing ÷ (1 + yield)^(years back) |
 | CoinGecko vs chain | (CoinGecko USD price ÷ SOL USD price) ÷ backing − 1 |
 | Implied SOL price | CoinGecko USD price ÷ backing |
 | Sell 100 SOL | SOL Jupiter returns for tokens backed by 100 SOL |
