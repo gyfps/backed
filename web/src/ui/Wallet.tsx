@@ -51,7 +51,9 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
       .filter((l) => l.tvlSol > 300_000 && (l.exit?.['100']?.bps ?? 1e9) < 30)
       .map((l) => ({ l, apy: bestYield(l, rates, epy, hist)?.apy ?? null }))
       .filter((x) => x.apy != null) as { l: Lst; apy: number }[];
-    return ok.sort((a, b) => b.apy - a.apy)[0] ?? null;
+    // A one-epoch spike is not a yield to move for: rank only pools near the pack.
+    const med = [...ok].sort((a, b) => a.apy - b.apy)[ok.length >> 1]?.apy ?? 0;
+    return ok.filter((x) => x.apy < med * 1.35).sort((a, b) => b.apy - a.apy)[0] ?? null;
   }, [snap, rates, epy, hist]);
 
   const total = held.reduce((a, x) => a + x.sol, 0);

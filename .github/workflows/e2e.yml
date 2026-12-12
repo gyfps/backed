@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DEMO_OWNER: ${{ vars.DEMO_OWNER }}
+      DEMO_OWNER: ${{ vars.DEMO_OWNER || '56S29mZ3wqvw8hATuUUFqKhGcSGYFASRRFNT38W8q7G3' }}  # a real mainnet holder of mSOL and hSOL, read only
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
