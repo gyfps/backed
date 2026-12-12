@@ -159,7 +159,7 @@ button.more { margin-top: 14px; }
 /* Wallet */
 .wallet-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
 .addr { font: 400 15px var(--sans); padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; width: min(100%, 30em); }
-.holdings { min-width: 0; margin-bottom: 12px; }
+.holdings { min-width: 0; max-width: 46em; margin-bottom: 12px; }
 .switch { background: var(--wash); padding: 16px 20px; border-radius: 4px; max-width: 46em; }
 .switch h3 { font: 500 22px/1.2 var(--serif); margin: 0 0 6px; }
 .switch p { margin: 0 0 12px; }

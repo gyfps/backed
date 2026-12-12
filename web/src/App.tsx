@@ -111,7 +111,7 @@ export default function App() {
               yet CoinGecko quotes {g.lsts.length === 1 ? 'it' : 'them'} {pc(Math.abs(g.gapBps) / 1e4, 0)} {g.gapBps > 0 ? 'higher' : 'lower'}.
               The USD prices only add up at SOL = ${g.impliedSolUsd.toFixed(2)}, against ${snap.sol.usd.toFixed(2)} today.
               {rest.length > 0 && <> {list(rest.map((r) => list(r.lsts.map((l) => l.symbol))))} {rest.length === 1 && rest[0].lsts.length === 1 ? 'is' : 'are'} off the same way, at
-              SOL = {list(rest.map((r) => `$${r.impliedSolUsd.toFixed(2)}`))}.</>}
+              SOL = {list(rest.map((r) => `$${r.impliedSolUsd.toFixed(2)}`))}.</>}{' '}
               Their listed market caps total {usdShort(mis.reportedMc)}; the SOL behind them is worth {usdShort(mis.backedMc)}.
               {rk.byMc > 0 && rk.byMc < rk.byBacking && <> {worst.symbol} ranks {ordinal(rk.byMc)} among liquid staked SOL by CoinGecko market cap and {ordinal(rk.byBacking)} by the SOL behind it.</>}
             </p>

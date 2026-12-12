@@ -36,7 +36,7 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
   const held = useMemo(() => {
     if (!h) return [];
     return snap.lsts
-      .filter((l) => h.tokens[l.mint]?.ui > 0)
+      .filter((l) => h.tokens[l.mint]?.ui * l.backing >= 0.001)
       .map((l) => {
         const amount = h.tokens[l.mint].ui;
         const y = bestYield(l, rates, epy, hist);
@@ -102,8 +102,9 @@ export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rate
               </tbody>
             </table>
             <p className="say">
-              {sol(total)} SOL of staking, earning about <b>{sol(earn)} SOL a year</b> at current yields
-              {h.sol > 0.05 && <> . Another {sol(h.sol)} SOL sits unstaked and earns nothing</>}.
+              {sol(total)} SOL of liquid staking, earning about <b>{sol(earn)} SOL a year</b> at current yields
+              {held.some((x) => x.apy == null) && ' (tokens without a measured yield are left out)'}.
+              {h.sol > 0.05 && <> Another {sol(h.sol)} SOL sits unstaked and earns nothing.</>}
             </p>
             {target && held.filter((x) => x.l.mint !== target.l.mint && x.apy != null && x.apy < target.apy).slice(0, 1).map((x) => (
               <SwitchBox key={x.l.mint} from={x.l} raw={x.raw} solValue={x.sol} apyFrom={x.apy!} to={target.l} apyTo={target.apy} conn={conn} />
