@@ -1,0 +1,11 @@
+0.0s title
+4.5s idea
+18.0s headline
+48.9s chart
+65.0s yield
+74.1s table
+82.9s detail
+120.6s wallet
+135.2s method
+142.1s end
+147.6s done
