@@ -19,10 +19,10 @@ export function Detail({ l, snap, hist, rates, onClose }: { l: Lst; snap: Snapsh
   const [quote, setQuote] = useState<{ key: string; sol?: number; out?: number; route?: string; err?: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const y = bestYield(l, rates, snap.epoch.epochsPerYear);
+  const y = bestYield(l, rates, snap.epoch.epochsPerYear, hist);
   const series = hist.ratio[l.mint];
   const text = note(l, snap, hist, rates);
-  const off = l.cg && Math.abs(l.cg.gapBps) > STALE_BPS;
+  const off = l.cg && l.cg.usd > 0 && Math.abs(l.cg.gapBps) > STALE_BPS;
 
   const verify = async () => {
     setBusy(true); setReadErr('');

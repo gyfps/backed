@@ -31,25 +31,58 @@ export function chainYield(points: [number, number, number][] | undefined, epoch
   return { apy: Math.pow(b[1] / a[1], epochsPerYear / epochs) - 1, epochs };
 }
 
-/** The yield the page ranks by: the longest on-chain window available, else the last epoch. */
-export function bestYield(l: Lst, rates: Rates, epochsPerYear: number) {
+/**
+ * The yield the page ranks by: the longest on-chain window available, else the last epoch, else
+ * (for Marinade, whose state keeps no previous-epoch figure) 30 days of CoinGecko's token/SOL price.
+ */
+export function bestYield(l: Lst, rates: Rates, epochsPerYear: number, h?: History) {
   const c = chainYield(rates.series[l.mint], epochsPerYear);
   if (c) return { apy: c.apy, label: `last ${c.epochs} epochs` };
-  return l.epochApy == null ? null : { apy: l.epochApy, label: 'last epoch' };
+  // A pool that skipped its epoch update shows no growth at all: that is missing data, not a 0% yield.
+  if (l.epochApy != null && l.epochApy > 0.001) return { apy: l.epochApy, label: 'last epoch' };
+  const m = realized(h?.ratio[l.mint], 30);
+  return m == null ? null : { apy: m, label: 'last 30 days, from price' };
 }
 
 export const STALE_BPS = 300; // a CoinGecko price more than 3% away from the backing is not a market view
 
-export interface Mispriced { lsts: Lst[]; impliedSolUsd: number; overstatedUsd: number; reportedMc: number; backedMc: number }
+export interface StaleGroup { lsts: Lst[]; impliedSolUsd: number; gapBps: number }
+export interface Mispriced {
+  lsts: Lst[];               // every token CoinGecko prices away from its backing while Jupiter does not
+  groups: StaleGroup[];      // the same, grouped by the SOL price their quotes imply, biggest first
+  reportedMc: number; backedMc: number; overstatedUsd: number;
+}
 
-/** Tokens CoinGecko prices far from their backing, and what that does to their market caps. */
+/**
+ * Tokens CoinGecko prices more than 3% from their backing while a sale on Jupiter returns close to
+ * it: the market agrees with the chain, so the CoinGecko quote is the outlier. Tokens whose quotes
+ * imply the same SOL price (within 2%) were most likely converted at the same old SOL rate.
+ */
 export function mispriced(s: Snapshot): Mispriced | null {
-  const off = s.lsts.filter((l) => l.cg && Math.abs(l.cg.gapBps) > STALE_BPS);
+  const off = s.lsts.filter((l) => l.cg && l.cg.usd > 0 && Math.abs(l.cg.gapBps) > STALE_BPS
+    && (l.exit?.['10']?.bps ?? Infinity) < STALE_BPS);
   if (!off.length) return null;
-  const implied = off.map((l) => l.cg!.impliedSolUsd).sort((a, b) => a - b)[off.length >> 1];
-  const reportedMc = off.reduce((a, l) => a + (l.cg!.mc ?? l.cg!.usd * l.supply), 0);
+  const groups: StaleGroup[] = [];
+  for (const l of [...off].sort((a, b) => b.tvlSol - a.tvlSol)) {
+    const g = groups.find((g) => Math.abs(l.cg!.impliedSolUsd / g.impliedSolUsd - 1) < 0.02);
+    if (g) g.lsts.push(l); else groups.push({ lsts: [l], impliedSolUsd: l.cg!.impliedSolUsd, gapBps: 0 });
+  }
+  for (const g of groups) {
+    g.impliedSolUsd = g.lsts.reduce((a, l) => a + l.cg!.impliedSolUsd, 0) / g.lsts.length;
+    g.gapBps = g.lsts.reduce((a, l) => a + l.cg!.gapBps, 0) / g.lsts.length;
+  }
+  groups.sort((a, b) => b.lsts.length - a.lsts.length || b.lsts[0].tvlSol - a.lsts[0].tvlSol);
+  const reportedMc = off.reduce((a, l) => a + (l.cg!.mc || l.cg!.usd * l.supply), 0);
   const backedMc = off.reduce((a, l) => a + l.supply * l.backing * s.sol.usd, 0);
-  return { lsts: off, impliedSolUsd: implied, overstatedUsd: reportedMc - backedMc, reportedMc, backedMc };
+  return { lsts: off, groups, overstatedUsd: reportedMc - backedMc, reportedMc, backedMc };
+}
+
+/** A token's rank among CoinGecko-listed LSTs: by CoinGecko market cap, and by the SOL behind it. */
+export function ranks(s: Snapshot, l: Lst) {
+  const listed = s.lsts.filter((x) => x.cg && x.cg.usd > 0);
+  const byMc = [...listed].sort((a, b) => (b.cg!.mc || 0) - (a.cg!.mc || 0)).indexOf(l) + 1;
+  const byBacking = [...listed].sort((a, b) => b.tvlSol - a.tvlSol).indexOf(l) + 1;
+  return { byMc, byBacking };
 }
 
 /** Remaining time in the current epoch, in hours: how long a stake-account exit waits. */
@@ -83,12 +116,12 @@ const fmtSol = (x: number) => x >= 100 ? Math.round(x).toLocaleString('en-US') :
 /** A short, self-contained paragraph about one token, written from the snapshot. */
 export function note(l: Lst, s: Snapshot, h: History, r: Rates): string {
   const out = [`1 ${l.symbol} is backed by ${l.backing.toFixed(4)} SOL on chain (${fmtSol(l.tvlSol)} SOL in the pool).`];
-  const y = bestYield(l, r, s.epoch.epochsPerYear);
-  if (y) out.push(`Over the ${y.label} it earned ${p(y.apy)} a year${l.fees ? ` after a ${p(l.fees.epoch, 1)} fee` : ''}, against ${p(s.network.nativeApy)} from issuance alone.`);
+  const y = bestYield(l, r, s.epoch.epochsPerYear, h);
+  if (y) out.push(`Over the ${y.label} it earned ${p(y.apy)} a year${l.fees ? `, after the pool's ${p(l.fees.epoch, 1)} cut of rewards` : ''}.`);
   const yr = realized(h.ratio[l.mint], 365);
   if (yr != null) out.push(`Holders made ${p(yr)} in SOL over the last year.`);
   if (l.cg) {
-    out.push(Math.abs(l.cg.gapBps) > STALE_BPS
+    out.push(l.cg.usd > 0 && Math.abs(l.cg.gapBps) > STALE_BPS
       ? `CoinGecko's price is ${p(Math.abs(l.cg.gapBps) / 1e4, 0)} ${l.cg.gapBps > 0 ? 'above' : 'below'} that backing: it matches SOL at $${l.cg.impliedSolUsd.toFixed(2)}, not $${s.sol.usd.toFixed(2)}.`
       : `CoinGecko's price agrees with the backing within ${p(Math.abs(l.cg.gapBps) / 1e4)}.`);
   } else out.push('CoinGecko does not list it.');

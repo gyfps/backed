@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Wallet as StdWallet } from '@wallet-standard/base';
-import type { Lst, Rates, Snapshot } from '../lib/data';
+import type { History, Lst, Rates, Snapshot } from '../lib/data';
 import { bestYield, switchMath, type Switch } from '../lib/insight';
 import { execute, holdings, order, type Holdings, type Order } from '../lib/jupiter';
 import { bytesToB64, b64ToBytes, connect, disconnect, onWallets, signAll, type Connected } from '../lib/wallet';
@@ -13,7 +13,7 @@ const pc = (x: number | null | undefined, d = 2) => (x == null || !isFinite(x) ?
 const sol = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: x >= 100 ? 1 : 4 });
 const isAddress = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 
-export function WalletPanel({ snap, rates }: { snap: Snapshot; rates: Rates }) {
+export function WalletPanel({ snap, rates, hist }: { snap: Snapshot; rates: Rates; hist: History }) {
   const [wallets, setWallets] = useState<StdWallet[]>([]);
   const [conn, setConn] = useState<Connected | null>(null);
   const [addr, setAddr] = useState(() => new URLSearchParams(location.search).get('address') ?? '');
@@ -39,20 +39,20 @@ export function WalletPanel({ snap, rates }: { snap: Snapshot; rates: Rates }) {
       .filter((l) => h.tokens[l.mint]?.ui > 0)
       .map((l) => {
         const amount = h.tokens[l.mint].ui;
-        const y = bestYield(l, rates, epy);
+        const y = bestYield(l, rates, epy, hist);
         return { l, amount, raw: h.tokens[l.mint].raw, sol: amount * l.backing, apy: y?.apy ?? null };
       })
       .sort((a, b) => b.sol - a.sol);
-  }, [h, snap, rates, epy]);
+  }, [h, snap, rates, epy, hist]);
 
   // The switch target: the best-paying pool that is large and cheap to trade in and out of.
   const target = useMemo(() => {
     const ok = snap.lsts
       .filter((l) => l.tvlSol > 300_000 && (l.exit?.['100']?.bps ?? 1e9) < 30)
-      .map((l) => ({ l, apy: bestYield(l, rates, epy)?.apy ?? null }))
+      .map((l) => ({ l, apy: bestYield(l, rates, epy, hist)?.apy ?? null }))
       .filter((x) => x.apy != null) as { l: Lst; apy: number }[];
     return ok.sort((a, b) => b.apy - a.apy)[0] ?? null;
-  }, [snap, rates, epy]);
+  }, [snap, rates, epy, hist]);
 
   const total = held.reduce((a, x) => a + x.sol, 0);
   const earn = held.reduce((a, x) => a + x.sol * (x.apy ?? 0), 0);

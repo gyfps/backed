@@ -77,7 +77,7 @@ console.log(`epoch ${epoch.epoch}, ${epochsPerYear.toFixed(1)} epochs/yr, ${(act
 for (const l of big) {
   // Several ids can share a mint (old listings); the one with the most volume speaks for it.
   const m = (byMint[l.mint] ?? []).map((id) => markets[id]).filter(Boolean).sort((a, b) => (b.total_volume ?? 0) - (a.total_volume ?? 0))[0];
-  if (!m) { l.cg = null; continue; }
+  if (!m || !(m.current_price > 0)) { l.cg = null; continue; }
   l.cg = {
     id: m.id, usd: m.current_price, mc: m.market_cap, vol: m.total_volume, ch24: m.price_change_percentage_24h,
     updated: m.last_updated, image: m.image,

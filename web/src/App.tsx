@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadHistory, loadRates, loadSnapshot, type History, type Lst, type Rates, type Snapshot } from './lib/data';
-import { bestYield, epochHoursLeft, mispriced, realized, share, STALE_BPS, withdrawBps } from './lib/insight';
+import { bestYield, epochHoursLeft, mispriced, ranks, realized, share, STALE_BPS, withdrawBps } from './lib/insight';
 import { ago, usdShort } from './lib/format';
-import { BackingChart, YieldStrip } from './ui/BackingChart';
+import { BackingChart, YieldRows } from './ui/BackingChart';
 import { Detail } from './ui/Detail';
 import { WalletPanel } from './ui/Wallet';
 
@@ -41,17 +41,19 @@ export default function App() {
   const view = useMemo(() => {
     if (!snap) return null;
     const epy = snap.epoch.epochsPerYear;
-    const rows = snap.lsts.map((l) => ({ l, y: bestYield(l, rates, epy), year: realized(hist.ratio[l.mint], 365) }));
+    const rows = snap.lsts.map((l) => ({ l, y: bestYield(l, rates, epy, hist), year: realized(hist.ratio[l.mint], 365) }));
     const withYield = rows.filter((r) => r.y && r.l.tvlSol > 50_000) as { l: Lst; y: { apy: number; label: string }; year: number | null }[];
     const apys = withYield.map((r) => r.y.apy).sort((a, b) => a - b);
-    const exits = snap.lsts.filter((l) => l.exit?.['1000']).map((l) => ({ l, bps: l.exit!['1000']!.bps })).sort((a, b) => a.bps - b.bps);
-    return { rows, withYield, apys, exits, mis: mispriced(snap), sh: share(snap), hours: epochHoursLeft(snap) };
+    const q = (f: number) => apys[Math.min(apys.length - 1, Math.floor(f * apys.length))];
+    const spike = [...withYield].sort((a, b) => b.y.apy - a.y.apy)[0];
+    const exits = snap.lsts.filter((l) => l.tvlSol > 300_000 && l.exit?.['100']).map((l) => ({ l, bps: l.exit!['100']!.bps })).sort((a, b) => a.bps - b.bps);
+    return { rows, withYield, apys, q, spike, exits, mis: mispriced(snap), sh: share(snap), hours: epochHoursLeft(snap) };
   }, [snap, hist, rates]);
 
   if (err) return <main className="page"><Masthead /><p className="lede">The snapshot did not load ({err}). Reload in a minute.</p></main>;
   if (!snap || !view) return <main className="page"><Masthead /><p className="lede muted">Reading the latest snapshot…</p></main>;
 
-  const { rows, withYield, apys, exits, mis, sh, hours } = view;
+  const { rows, withYield, apys, q, spike, exits, mis, sh, hours } = view;
   const base = snap.network.nativeApy;
   const top = snap.lsts[0];
   const chartRows = snap.lsts.filter((l) => l.tvlSol >= 20_000).slice(0, 24);
@@ -82,7 +84,10 @@ export default function App() {
 
       <header className="hero">
         {mis ? (
-          <h1>CoinGecko prices {mis.lsts.length === 1 ? 'one Solana staking token' : `${words(mis.lsts.length)} Solana staking tokens`} as if SOL still cost ${mis.impliedSolUsd.toFixed(0)}.</h1>
+          <h1>
+            CoinGecko prices {words(mis.groups[0].lsts.length)} Solana staking {mis.groups[0].lsts.length === 1 ? 'token' : 'tokens'} as
+            if SOL {mis.groups[0].impliedSolUsd > snap.sol.usd ? 'still cost' : 'cost'} ${mis.groups[0].impliedSolUsd.toFixed(0)}.
+          </h1>
         ) : (
           <h1>{words(snap.lsts.length, true)} Solana staking tokens, and what each one is really worth.</h1>
         )}
@@ -94,32 +99,44 @@ export default function App() {
       </header>
 
       <section className="findings" aria-label="This hour's findings">
-        {mis && (
+        {mis && (() => {
+          const g = mis.groups[0];
+          const rest = mis.groups.slice(1);
+          const worst = [...mis.lsts].sort((a, b) => (b.cg!.mc || 0) - (a.cg!.mc || 0))[0];
+          const rk = ranks(snap, worst);
+          const maxSale = Math.max(...g.lsts.map((l) => l.exit?.['10']?.bps ?? 0));
+          return (
+            <p>
+              <strong>{list(g.lsts.map((l) => l.symbol))}</strong> sell on Jupiter within {pc(maxSale / 1e4, 1)} of their backing,
+              yet CoinGecko quotes {g.lsts.length === 1 ? 'it' : 'them'} {pc(Math.abs(g.gapBps) / 1e4, 0)} {g.gapBps > 0 ? 'higher' : 'lower'}.
+              The USD prices only add up at SOL = ${g.impliedSolUsd.toFixed(2)}, against ${snap.sol.usd.toFixed(2)} today.
+              {rest.length > 0 && <> {list(rest.map((r) => list(r.lsts.map((l) => l.symbol))))} {rest.length === 1 && rest[0].lsts.length === 1 ? 'is' : 'are'} off the same way, at
+              SOL = {list(rest.map((r) => `$${r.impliedSolUsd.toFixed(2)}`))}.</>}
+              Their listed market caps total {usdShort(mis.reportedMc)}; the SOL behind them is worth {usdShort(mis.backedMc)}.
+              {rk.byMc > 0 && rk.byMc < rk.byBacking && <> {worst.symbol} ranks {ordinal(rk.byMc)} among liquid staked SOL by CoinGecko market cap and {ordinal(rk.byBacking)} by the SOL behind it.</>}
+            </p>
+          );
+        })()}
+        {apys.length > 3 && (
           <p>
-            <strong>{mis.lsts.map((l) => l.symbol).join(', ')}</strong> {mis.lsts.length === 1 ? 'trades' : 'trade'} close to {mis.lsts.length === 1 ? 'its' : 'their'} backing on Jupiter, yet
-            CoinGecko quotes {mis.lsts.length === 1 ? 'it' : 'them'} {pc(avgGap(mis.lsts) / 1e4, 0)} higher: the USD prices only add up at
-            SOL = ${mis.impliedSolUsd.toFixed(2)}, against ${snap.sol.usd.toFixed(2)} today. Their listed market caps come to{' '}
-            {usdShort(mis.reportedMc)}; the SOL behind them is worth {usdShort(mis.backedMc)}.
-          </p>
-        )}
-        {apys.length > 1 && (
-          <p>
-            Over the last epoch the larger pools paid <strong>{pc(apys[0])} to {pc(apys[apys.length - 1])}</strong> a year after fees.
-            New issuance alone pays stakers {pc(base)}; the difference is MEV tips, validator choice and the pool's own cut,
-            which ranges from {pc(Math.min(...snap.lsts.filter((l) => l.fees).map((l) => l.fees!.epoch)), 0)} to{' '}
-            {pc(Math.max(...snap.lsts.filter((l) => l.fees && l.tvlSol > 50_000).map((l) => l.fees!.epoch)), 0)} of rewards.
+            Half the pools over 50,000 SOL paid <strong>{pc(q(0.25))} to {pc(q(0.75))}</strong> a year last epoch, after fees.
+            Issuance alone pays {pc(base)} before validator commission (median {snap.network.commissionMedian ?? '—'}%) and the pool's
+            cut, which runs from {pc(Math.min(...withYield.filter((r) => r.l.fees).map((r) => r.l.fees!.epoch)), 0)} to{' '}
+            {pc(Math.max(...withYield.filter((r) => r.l.fees).map((r) => r.l.fees!.epoch)), 0)} of rewards; MEV tips win some of it back.
+            {spike && spike.y.apy > q(0.75) * 1.4 && <> {spike.l.symbol} paid {pc(spike.y.apy)}, a one-epoch spike.</>}
           </p>
         )}
         {exits.length > 1 && (
           <p>
-            Selling 1,000 SOL worth back to SOL costs <strong>{pc(Math.max(0, exits[0].bps) / 1e4)}</strong> in {exits[0].l.symbol} and{' '}
-            <strong>{pc(exits[exits.length - 1].bps / 1e4)}</strong> in {exits[exits.length - 1].l.symbol}. Withdrawing from the pool
-            instead costs its fee ({pc((withdrawBps(top) ?? 0) / 1e4, 1)} for {top.symbol}) and waits {hours < 1 ? 'under an hour' : `about ${Math.round(hours)} hours`} for this epoch to end.
+            Selling 100 SOL worth of {exits[0].l.symbol} back to SOL costs <strong>{pc(Math.max(0, exits[0].bps) / 1e4)}</strong>.
+            For {exits[exits.length - 1].l.symbol}, the {largest(snap.lsts.indexOf(exits[exits.length - 1].l) + 1)} pool, it costs{' '}
+            <strong>{pc(exits[exits.length - 1].bps / 1e4)}</strong>. Withdrawing through the pool instead costs its fee
+            ({pc((withdrawBps(top) ?? 0) / 1e4, 1)} for {top.symbol}) and waits {hours < 1 ? 'under an hour' : `about ${Math.round(hours)} hours`} for this epoch to end.
           </p>
         )}
         <p>
-          {snap.lsts.slice(0, 3).map((l) => l.symbol).join(', ')} hold <strong>{pc(sh.top3Share, 0)}</strong> of all liquid-staked SOL.
-          Another {snap.small.length} tokens in the list hold under 1,000 SOL each.
+          {list(snap.lsts.slice(0, 3).map((l) => l.symbol))} hold <strong>{pc(sh.top3Share, 0)}</strong> of the {solFmt(sh.total)} liquid-staked SOL
+          tracked here. Another {snap.small.length} tokens in the list hold under 1,000 SOL each.
         </p>
       </section>
 
@@ -137,10 +154,14 @@ export default function App() {
         <section className="block" id="yield">
           <h2>What they pay</h2>
           <p className="say">
-            Annual yield of each pool with over 50,000 SOL, measured from the growth of its backing between epochs.
-            The line is what staking earns from issuance alone, before validator commission and tips.
+            Annual yield of each pool holding over 300,000 SOL, from the growth of its backing between epochs, after the pool's fee.
+            The dashed line is what new issuance pays a staker; the solid line is the same after the median validator commission.
+            Pools right of it are adding MEV tips or charging less; pools left of it are keeping more.
           </p>
-          <div className="scroll-x"><YieldStrip items={withYield.map((r) => ({ l: r.l, apy: r.y.apy }))} base={base} /></div>
+          <div className="scroll-x">
+            <YieldRows items={withYield.filter((r) => r.l.tvlSol > 300_000).map((r) => ({ l: r.l, apy: r.y.apy, label: r.y.label }))}
+              base={base} commission={snap.network.commissionMedian ?? 5} onPick={pick} />
+          </div>
         </section>
       )}
 
@@ -163,7 +184,7 @@ export default function App() {
             <tbody>
               {shown.map(({ l, y, year }) => {
                 const isOpen = open === l.symbol;
-                const off = l.cg && Math.abs(l.cg.gapBps) > STALE_BPS;
+                const off = mis?.lsts.includes(l);
                 const ex = l.exit?.['100'];
                 return (
                   <FragmentRow key={l.mint}>
@@ -200,7 +221,7 @@ export default function App() {
         </p>
       </section>
 
-      <WalletPanel snap={snap} rates={rates} />
+      <WalletPanel snap={snap} rates={rates} hist={hist} />
 
       <section className="block method" id="method">
         <h2>How it is measured</h2>
@@ -212,7 +233,7 @@ export default function App() {
         </p>
         <p>
           <b>Yield.</b> Stake pools record their totals at the start of the previous epoch, so one read gives the growth over a full
-          epoch; an epoch lasts about {(2 * 365.25 * 24 / snap.epoch.epochsPerYear * 0.5).toFixed(0)} hours at the current slot time. The issuance
+          epoch; an epoch lasts about {(365.25 * 24 / snap.epoch.epochsPerYear).toFixed(0)} hours at the current slot time. The issuance
           line is the inflation rate times total supply over staked supply ({solFmt(snap.network.activeStake)} SOL across{' '}
           {snap.network.validators.toLocaleString('en-US')} validators).
         </p>
@@ -265,7 +286,9 @@ const Key = ({ c }: { c: 'chain' | 'gecko' | 'sale' }) => (
 );
 
 const signed = (bps: number) => `${bps > 0 ? '+' : bps < 0 ? '−' : ''}${Math.abs(bps / 100).toFixed(Math.abs(bps) >= 100 ? 0 : 2)}%`;
-const avgGap = (ls: Lst[]) => ls.reduce((a, l) => a + (l.cg?.gapBps ?? 0), 0) / ls.length;
+const largest = (n: number) => (n === 1 ? 'largest' : `${ordinal(n)}-largest`);
+const list = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 const words = (n: number, cap = false) => {
   const w = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n);
   return cap ? w[0].toUpperCase() + w.slice(1) : w;

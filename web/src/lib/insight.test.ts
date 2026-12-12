@@ -31,16 +31,20 @@ describe('price check', () => {
   it('finds the SOL price a stale CoinGecko quote implies, and the overstated market cap', () => {
     const sol = 57.8;
     const stale = (sym: string, backing: number) => lst({
-      symbol: sym, backing, supply: 1e6,
+      symbol: sym, backing, supply: 1e6, exit: { '10': { bps: 21 } },
       cg: { id: sym, usd: backing * 104.9, mc: backing * 104.9 * 1e6, vol: 0, ch24: 0, updated: '', sol: backing * 104.9 / sol,
         gapBps: (104.9 / sol - 1) * 1e4, impliedSolUsd: 104.9 },
     });
     const ok = lst({ symbol: 'ok', cg: { id: 'ok', usd: 1.2 * sol, mc: null, vol: 0, ch24: 0, updated: '', sol: 1.2, gapBps: 1, impliedSolUsd: sol } });
-    const s = { sol: { usd: sol }, lsts: [stale('a', 1.22), stale('b', 1.11), ok] } as unknown as Snapshot;
+    const odd = stale('c', 1.25); odd.cg = { ...odd.cg!, usd: 1.25 * 51, mc: 1.25 * 51 * 1e6, impliedSolUsd: 51, gapBps: (51 / sol - 1) * 1e4 };
+    const s = { sol: { usd: sol }, lsts: [stale('a', 1.22), stale('b', 1.11), odd, ok] } as unknown as Snapshot;
     const m = mispriced(s)!;
-    expect(m.lsts.map((l) => l.symbol)).toEqual(['a', 'b']);
-    expect(m.impliedSolUsd).toBe(104.9);
-    expect(m.overstatedUsd).toBeCloseTo((1.22 + 1.11) * 1e6 * (104.9 - sol), 0);
+    expect(m.lsts.map((l) => l.symbol)).toEqual(['a', 'b', 'c']);
+    expect(m.groups.map((g) => g.lsts.map((l) => l.symbol))).toEqual([['a', 'b'], ['c']]);
+    expect(m.groups[0].impliedSolUsd).toBeCloseTo(104.9, 6);
+    const thin = { ...s, lsts: s.lsts.map((l) => ({ ...l, exit: { '10': { bps: 900 } } })) } as Snapshot;
+    expect(mispriced(thin)).toBeNull(); // when Jupiter agrees with CoinGecko, the market is the story, not the feed
+    expect(m.overstatedUsd).toBeCloseTo((1.22 + 1.11) * 1e6 * (104.9 - sol) + 1.25 * 1e6 * (51 - sol), 0);
   });
 });
 

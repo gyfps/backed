@@ -82,7 +82,7 @@ b, strong { font-weight: 600; }
 
 /* Backing chart */
 .backing-chart { width: 100%; min-width: 620px; display: block; }
-.backing-chart .tick, .yield-strip .tick { font: 400 12px var(--sans); fill: var(--ink-3); }
+.backing-chart .tick { font: 400 12px var(--sans); fill: var(--ink-3); }
 .backing-chart .sym { font: 600 13.5px var(--sans); fill: var(--ink); }
 .backing-chart .hit { fill: transparent; }
 .backing-chart .row { cursor: pointer; }
@@ -93,10 +93,12 @@ b, strong { font-weight: 600; }
 .backing-chart .gap-label { font: 600 13px var(--sans); fill: var(--off); }
 .backing-chart .row.off .sym { fill: var(--off); }
 
-.yield-strip { width: 100%; min-width: 620px; display: block; }
-.yield-strip .base { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.yield-strip .base-label { font: 400 12.5px var(--sans); fill: var(--ink-2); }
-.yield-strip .dot-label { font: 600 12px var(--sans); fill: var(--ink); }
+.backing-chart .base { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.backing-chart .base.net { stroke-dasharray: none; }
+.backing-chart .base-label { font: 400 12px var(--sans); fill: var(--ink-2); }
+.backing-chart .val { font: 400 12.5px var(--sans); fill: var(--ink-2); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.backing-chart .val.spike { fill: var(--ink); font-weight: 600; }
+.backing-chart .row:hover .val { stroke: var(--wash); }
 
 /* Table */
 .league { width: 100%; border-collapse: collapse; min-width: 760px; }
