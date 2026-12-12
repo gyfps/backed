@@ -1,0 +1,6 @@
+ok   loads the snapshot and writes the findings (413 ms)
+ok   draws the backing chart (194 ms)
+ok   sorts the table by yield (80 ms)
+ok   opens a token, rereads its pool on chain and prices an exit (1420 ms)
+ok   values a real wallet at its backing (531 ms)
+ok   works on a phone (374 ms)
