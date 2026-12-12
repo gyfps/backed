@@ -2,7 +2,7 @@
 // account on mainnet), what CoinGecko says it is worth, what a sale actually fetches on Jupiter.
 // Writes data/lsts.json and appends one point per epoch to data/rates.json.
 
-import { CG, GT, JUP, get, rpc, readJson, writeJson, round, sleep } from './lib.mjs';
+import { CG, GT, JUP, get, rpc, readJson, writeJson, round, median, sleep } from './lib.mjs';
 import { parseSplPool, parseMarinade, parseLstList, epochApy, MARINADE_STATE } from './stake.mjs';
 
 const LIST = 'https://raw.githubusercontent.com/igneous-labs/sanctum-lst-list/master/sanctum-lst-list.toml';
@@ -21,12 +21,10 @@ const perf = await rpc('getRecentPerformanceSamples', [60]);
 const slotSec = perf.reduce((a, p) => a + p.samplePeriodSecs, 0) / perf.reduce((a, p) => a + p.numSlots, 0);
 const epochsPerYear = (365.25 * 86400) / (epoch.slotsInEpoch * slotSec);
 const inflation = await rpc('getInflationRate', []);
-const supply = await rpc('getSupply', [{ excludeNonCirculatingAccountsList: true }]);
 const votes = await rpc('getVoteAccounts', [{ keepUnstakedDelinquents: false }]);
-const activeStake = [...votes.current, ...votes.delinquent].reduce((a, v) => a + v.activatedStake, 0);
-// Every staker shares validator inflation pro rata: the yield before commission and MEV.
-const nativeApy = (inflation.validator * supply.value.total) / activeStake;
-console.log(`epoch ${epoch.epoch}, ${epochsPerYear.toFixed(1)} epochs/yr, staked ${(activeStake / 1e9 / 1e6).toFixed(1)}M SOL, inflation APY ${(nativeApy * 100).toFixed(2)}%`);
+const activeStake = [...votes.current, ...votes.delinquent].reduce((a, v) => a + v.activatedStake, 0) / 1e9;
+const validators = votes.current.length;
+const commissionMedian = median(votes.current.filter((v) => v.activatedStake > 1e9 * 1e3).map((v) => v.commission));
 
 // 3. Every pool account, in batches.
 const readable = list.filter((l) => l.pool?.pool || l.pool?.program === 'Marinade');
@@ -72,6 +70,10 @@ for (let i = 0; i < ids.length; i += 250) {
 }
 const solM = (await get(`${CG}/coins/markets?vs_currency=usd&ids=solana`))[0];
 const solUsd = solM.current_price;
+// Every staker shares new issuance pro rata, so staking alone (before commission and MEV tips) earns
+// inflation × total supply ÷ staked supply. Total supply comes from CoinGecko, stake from the chain.
+const nativeApy = (inflation.validator * solM.total_supply) / activeStake;
+console.log(`epoch ${epoch.epoch}, ${epochsPerYear.toFixed(1)} epochs/yr, ${(activeStake / 1e6).toFixed(1)}M SOL staked, issuance yield ${(nativeApy * 100).toFixed(2)}%`);
 for (const l of big) {
   // Several ids can share a mint (old listings); the one with the most volume speaks for it.
   const m = (byMint[l.mint] ?? []).map((id) => markets[id]).filter(Boolean).sort((a, b) => (b.total_volume ?? 0) - (a.total_volume ?? 0))[0];
@@ -134,7 +136,7 @@ const now = new Date().toISOString();
 await writeJson('data/lsts.json', {
   updated: now,
   epoch: { epoch: epoch.epoch, slotIndex: epoch.slotIndex, slotsInEpoch: epoch.slotsInEpoch, slotSec: round(slotSec, 6), epochsPerYear: round(epochsPerYear, 6) },
-  network: { inflation: round(inflation.validator, 6), totalSupply: supply.value.total, activeStake, nativeApy: round(nativeApy, 6) },
+  network: { inflation: round(inflation.validator, 6), totalSupply: round(solM.total_supply, 9), activeStake: round(activeStake, 9), validators, commissionMedian, nativeApy: round(nativeApy, 6) },
   sol: { usd: solUsd, ch24: solM.price_change_percentage_24h, image: solM.image },
   count: { listed: list.length, read: lsts.length },
   lsts: big,

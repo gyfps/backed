@@ -58,18 +58,21 @@ export const CG = PLAN.base;
 // otherwise GeckoTerminal's public API.
 export const GT = PLAN.name === 'keyless' ? 'https://api.geckoterminal.com/api/v2' : `${PLAN.base}/onchain`;
 export const JUP = 'https://lite-api.jup.ag/ultra/v1';
-export const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+// Public endpoints, tried in turn: each one refuses some methods or rate-limits now and then.
+export const RPCS = [...new Set([process.env.SOLANA_RPC_URL, 'https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'].filter(Boolean))];
+export const RPC = RPCS[0];
 export const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 export async function rpc(method, params) {
-  for (let i = 0; i < 5; i++) {
-    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).catch(() => null);
+  for (let i = 0; i < 6; i++) {
+    const url = RPCS[i % RPCS.length];
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).catch(() => null);
     if (r?.ok) {
       const j = await r.json();
       if (!j.error) return j.result;
-      console.warn('  rpc', j.error.message);
-    }
-    await sleep(2000 * (i + 1));
+      console.warn(`  rpc ${method} @ ${new URL(url).host}: ${j.error.message}`);
+    } else console.warn(`  rpc ${method} @ ${new URL(url).host}: HTTP ${r?.status ?? 'network error'}`);
+    await sleep(1500 * (i + 1));
   }
   throw new Error(`rpc ${method} failed`);
 }
