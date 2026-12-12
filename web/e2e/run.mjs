@@ -65,7 +65,7 @@ await step('opens a token, rereads its pool on chain and prices an exit', async 
   await page.locator('.detail').waitFor();
   await page.getByRole('button', { name: 'Read pool account' }).click();
   await page.getByText(/at slot/).waitFor({ timeout: 30_000 });
-  await page.getByText(/Jupiter returns/).waitFor({ timeout: 60_000 });
+  await page.locator('.tool .result', { hasText: 'Jupiter returns' }).waitFor({ timeout: 60_000 });
   await page.locator('.detail-chart, .detail').first().waitFor();
   await page.locator('.detail').scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);

@@ -1,0 +1,126 @@
+# backed
+
+**What every Solana liquid staking token is backed by, really pays, and costs to leave.**
+
+Live: **https://gyfps.github.io/backed/** · Demo video: _see below_ · Track: CoinGecko × Superteam Long Tail, Analytics, Data & Media
+
+A liquid staking token (JitoSOL, mSOL, JupSOL, dSOL and 60 more) is a claim on a stake pool. Its true value is not on a
+price chart: it sits in an account on Solana, as SOL under management divided by tokens in circulation. Every hour
+Backed reads those accounts for every LST in Sanctum's list, sets them against CoinGecko's price and against what a sale
+on Jupiter actually returns, and writes up what it finds.
+
+![Findings](docs/1-findings.png)
+
+## What it found (12 December 2026)
+
+- **CoinGecko prices dfdvSOL, dSOL and bonkSOL as if SOL still cost $104.86.** All three sell on Jupiter within 0.3%
+  of their backing, but CoinGecko quotes them 81% higher; divide each USD price by its on-chain backing and you get the
+  same old SOL price, three times. Their listed market caps total about $528M; the SOL behind them is worth about $255M.
+  dSOL ranks 3rd among liquid staked SOL by CoinGecko market cap and 6th by the SOL behind it. hyloSOL is off the same
+  way at SOL = $50.98.
+- **Half the pools over 50,000 SOL paid 4.85% to 5.33% a year last epoch, after fees.** New issuance alone pays 5.42%
+  before validator commission (median 5%) and the pool's cut (0% to 20% of rewards).
+- **Leaving costs 0.05% in PSOL and 0.65% in BNSOL**, the second-largest pool, for 100 SOL worth sold on Jupiter;
+  withdrawing through the pool costs its fee (0.1% for JitoSOL) and waits for the epoch to end.
+- **JitoSOL, BNSOL and JupSOL hold 52%** of the 45.4M liquid-staked SOL; 178 more tokens hold under 1,000 SOL each.
+
+The page rewrites these sentences from each new snapshot, so the numbers above will have moved by the time you read this.
+
+## For judges: 60 seconds
+
+1. Open https://gyfps.github.io/backed/. The headline and the four findings are generated from the latest snapshot.
+2. **What one token is backed by**: blue dot = on-chain backing, green ring = CoinGecko price in SOL, black tick = what
+   selling 100 SOL worth on Jupiter returns. Where they agree you see a dot inside a ring; where CoinGecko is stale you
+   see a red line.
+3. Click any row. The detail panel has a paragraph you can copy and share, a year of CoinGecko price history,
+   **Read pool account** (fetches and parses the pool account in your browser, so you do not have to trust the snapshot)
+   and a live Jupiter exit quote for any size.
+4. **Your staking, at its backing**: connect a wallet or paste any address. Holdings are valued at their backing; if a
+   better-paying, liquid pool exists, it shows the swap cost against the yield gain and the break-even in days, and a
+   connected wallet can make the switch in one signature through Jupiter Ultra.
+
+![Backing chart](docs/2-backing.png)
+
+## How CoinGecko's API is used
+
+| Endpoint | What for |
+| --- | --- |
+| `/coins/list?include_platform=true` | Map each LST mint to its CoinGecko id (several old listings can share a mint; the most traded wins) |
+| `/coins/markets?ids=…` | USD price, market cap, volume, 24 h change and image for every listed LST and for SOL; SOL's total supply for the issuance yield |
+| `/coins/{id}/market_chart?days=365` | A year of daily prices for each LST and for SOL, turned into a token/SOL ratio: its slope is the yield holders actually got, as priced by the market (90-day and 1-year figures, detail chart) |
+| GeckoTerminal `/networks/solana/tokens/multi/{mints}?include=top_pools` (CoinGecko's on-chain API) | Where each token trades and how deep its pools are |
+
+CoinGecko is also what the main finding is about: dividing its USD price by its SOL price and by the on-chain backing
+gives the SOL price its quote implies. When several tokens imply the same stale SOL price, the feed, not the market, is
+out of date. The page only calls a quote stale when Jupiter's sale price agrees with the chain.
+
+The data job runs on the keyless public API; set `COINGECKO_API_KEY` (Demo or Pro, detected automatically) for higher limits.
+
+## How Solana is used
+
+- **Stake pool accounts, read and parsed directly.** `scripts/stake.mjs` decodes SPL stake pool accounts (also Sanctum's
+  single- and multi-validator pools) byte by byte: total lamports, pool token supply, the same two figures as of the
+  previous epoch, epoch fee and withdrawal fees. Marinade's state account gives mSOL's price. The parser is tested on
+  real mainnet account bytes (`web/src/lib/stake.test.ts`).
+- **Yield from the chain itself**: one read gives the growth of the backing over the last full epoch; the job stores a
+  reading per epoch (`data/rates.json`), and the page switches to the multi-epoch figure once three epochs are recorded.
+- **Network context**: epoch progress and real slot time (`getEpochInfo`, `getRecentPerformanceSamples`), inflation
+  (`getInflationRate`) and stake across validators (`getVoteAccounts`) for the issuance-only yield.
+- **In the browser**: "Read pool account" fetches the account from a public RPC and parses it with the same code.
+- **Jupiter Ultra**: exit and entry quotes for every token at three sizes, live quotes in the page, wallet holdings,
+  and a one-signature swap between LSTs for a connected Wallet Standard wallet (Phantom, Solflare, Backpack…).
+
+![Token detail](docs/3-detail.png)
+
+## How the numbers are made
+
+| Figure | Definition |
+| --- | --- |
+| Backing | Pool lamports ÷ pool token supply, read from the pool account (mSOL: Marinade's `msol_price` / 2³²) |
+| Yield | (backing ÷ previous-epoch backing) ^ epochs per year − 1, after the pool's fee; epochs per year from the measured slot time |
+| 1-year, 90 days | Change of CoinGecko's token/SOL price ratio, annualized; shown only where that price agrees with the chain |
+| CoinGecko vs chain | (CoinGecko USD price ÷ SOL USD price) ÷ backing − 1 |
+| Implied SOL price | CoinGecko USD price ÷ backing |
+| Sell 100 SOL | SOL Jupiter returns for tokens backed by 100 SOL |
+| Issuance yield | inflation rate × total supply ÷ active stake |
+| Break-even | swap cost ÷ (yield difference × amount), in days |
+
+Pools under 1,000 SOL are counted but not tabled. A pool that skipped its epoch update shows no growth; that is treated
+as missing data, not a 0% yield.
+
+## Run it
+
+```sh
+git clone https://github.com/gyfps/backed && cd backed
+cp .env.example .env          # optional: COINGECKO_API_KEY, SOLANA_RPC_URL
+node scripts/lst.mjs          # snapshot → data/lsts.json, data/rates.json (Node 22, no dependencies)
+node scripts/history.mjs      # a year of CoinGecko prices → data/history.json
+
+cd web && npm ci
+npm test                      # parser on real account bytes, yield and price-check arithmetic
+npm run dev                   # http://localhost:5173 (reads ../data through ?local, or the committed data)
+```
+
+`.github/workflows/data.yml` runs the snapshot every hour (and lines up its own next run, since GitHub's schedule lags on
+new repositories); `web.yml` deploys the page to GitHub Pages; `e2e.yml` builds, tests and drives the live page in
+Chromium (chart, table, detail, on-chain read, Jupiter quote, wallet, phone layout) and publishes screenshots to the
+`e2e` branch. The page reads the data files straight from this repository, so every hour shows up without a redeploy.
+
+```
+scripts/
+  stake.mjs      stake pool and Marinade account parsers, Sanctum list reader
+  lst.mjs        hourly snapshot: pools, network, CoinGecko, GeckoTerminal, Jupiter
+  history.mjs    daily: a year of CoinGecko LST/SOL ratios
+web/src/
+  lib/insight.ts every number a sentence uses (tested)
+  lib/chain.ts   in-browser pool read
+  ui/            backing and yield charts, token detail, wallet
+```
+
+## Attribution
+
+Prices, market caps and price history: **[CoinGecko](https://www.coingecko.com/en/api)**. Pools:
+[GeckoTerminal](https://www.geckoterminal.com). Stake pool accounts: Solana mainnet. Quotes and swaps:
+[Jupiter](https://jup.ag). Pool addresses: [Sanctum LST list](https://github.com/igneous-labs/sanctum-lst-list).
+
+Built for the CoinGecko × Superteam Long Tail hackathon, from 12 December 2026. MIT licensed. Not investment advice.

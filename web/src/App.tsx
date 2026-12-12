@@ -191,7 +191,8 @@ export default function App() {
                     <tr id={`row-${l.mint}`} className={isOpen ? 'open' : ''} onClick={() => pick(isOpen ? null : l)}>
                       <td className="left">
                         <button className="tok" aria-expanded={isOpen}>
-                          {l.logo ? <img src={l.logo} alt="" width={22} height={22} loading="lazy" /> : <span className="blank" />}
+                          {l.cg?.image || l.logo ? <img src={l.cg?.image || l.logo} alt="" width={22} height={22} loading="lazy"
+                            onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="blank" />}
                           <span><b>{l.symbol}</b><small>{l.name}</small></span>
                         </button>
                       </td>
