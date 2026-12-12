@@ -32,14 +32,9 @@ b, strong { font-weight: 600; }
 .page { max-width: 1040px; margin: 0 auto; padding: 22px 28px 64px; }
 
 /* Masthead */
-.masthead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
-.wordmark {
-  font: 600 30px/1 var(--serif);
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  text-decoration: none;
-  font-optical-sizing: auto;
-}
+.masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+.wordmark { display: block; line-height: 0; }
+.wordmark .logo { display: block; width: auto; }
 .stamp { margin: 0; display: flex; gap: 18px; color: var(--ink-2); font-size: 14px; }
 
 /* Hero */

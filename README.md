@@ -1,4 +1,4 @@
-# backed
+<h1><img src="docs/logo.svg" alt="backed" height="56"></h1>
 
 **What every Solana liquid staking token is backed by, really pays, and costs to leave.**
 

@@ -5,6 +5,7 @@ import { ago, usdShort } from './lib/format';
 import { BackingChart, YieldRows } from './ui/BackingChart';
 import { Detail } from './ui/Detail';
 import { WalletPanel } from './ui/Wallet';
+import { Logo } from './ui/Logo';
 
 type SortKey = 'tvl' | 'yield' | 'year' | 'gap' | 'exit' | 'fee';
 
@@ -291,7 +292,7 @@ function FragmentRow({ children }: { children: React.ReactNode }) { return <>{ch
 function Masthead({ updated, epoch, hours }: { updated?: string; epoch?: number; hours?: number }) {
   return (
     <div className="masthead">
-      <a className="wordmark" href="./" aria-label="Backed, home">backed</a>
+      <a className="wordmark" href="./" aria-label="Backed, home"><Logo height={30} /></a>
       {updated && (
         <p className="stamp">
           <span>Updated {ago(updated)}</span>
