@@ -54,6 +54,7 @@ export default function App() {
   if (!snap || !view) return <main className="page"><Masthead /><p className="lede muted">Reading the latest snapshot…</p></main>;
 
   const { rows, withYield, apys, q, spike, exits, mis, sh, hours } = view;
+  const years = rows.filter((r) => r.year != null && r.l.tvlSol > 300_000).sort((a, b) => a.year! - b.year!) as { l: Lst; year: number }[];
   const base = snap.network.nativeApy;
   const top = snap.lsts[0];
   const chartRows = snap.lsts.filter((l) => l.tvlSol >= 20_000).slice(0, 24);
@@ -124,6 +125,8 @@ export default function App() {
             cut, which runs from {pc(Math.min(...withYield.filter((r) => r.l.fees).map((r) => r.l.fees!.epoch)), 0)} to{' '}
             {pc(Math.max(...withYield.filter((r) => r.l.fees).map((r) => r.l.fees!.epoch)), 0)} of rewards; MEV tips win some of it back.
             {spike && spike.y.apy > q(0.75) * 1.4 && <> {spike.l.symbol} paid {pc(spike.y.apy)}, a one-epoch spike.</>}
+            {years.length > 2 && <> Over the last year, CoinGecko's prices say holders made from {pc(years[0].year)} ({years[0].l.symbol})
+              to {pc(years[years.length - 1].year)} ({years[years.length - 1].l.symbol}) in SOL.</>}
           </p>
         )}
         {exits.length > 1 && (
