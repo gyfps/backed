@@ -17,9 +17,10 @@ on Jupiter actually returns, and writes up what it finds.
   of their backing, but CoinGecko quotes them 81% higher; divide each USD price by its on-chain backing and you get the
   same old SOL price, three times. Their listed market caps total about $528M; the SOL behind them is worth about $255M.
   dSOL ranks 3rd among liquid staked SOL by CoinGecko market cap and 6th by the SOL behind it. hyloSOL is off the same
-  way at SOL = $50.98.
-- **Half the pools over 50,000 SOL paid 4.85% to 5.33% a year last epoch, after fees.** New issuance alone pays 5.42%
-  before validator commission (median 5%) and the pool's cut (0% to 20% of rewards).
+  way, at SOL = $50.99.
+- **Half the pools over 50,000 SOL paid 4.91% to 5.45% a year last epoch, after fees.** New issuance alone pays 5.42%
+  before validator commission (median 5%) and the pool's cut (0% to 20% of rewards). Over the last year, CoinGecko's
+  prices say holders made from 4.51% (hSOL) to 6.15% (PSOL) in SOL.
 - **Leaving costs 0.05% in PSOL and 0.65% in BNSOL**, the second-largest pool, for 100 SOL worth sold on Jupiter;
   withdrawing through the pool costs its fee (0.1% for JitoSOL) and waits for the epoch to end.
 - **JitoSOL, BNSOL and JupSOL hold 52%** of the 45.4M liquid-staked SOL; 178 more tokens hold under 1,000 SOL each.
@@ -71,6 +72,8 @@ The data job runs on the keyless public API; set `COINGECKO_API_KEY` (Demo or Pr
   and a one-signature swap between LSTs for a connected Wallet Standard wallet (Phantom, Solflare, Backpack…).
 
 ![Token detail](docs/3-detail.png)
+
+![Wallet](docs/4-wallet.png)
 
 ## How the numbers are made
 
