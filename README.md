@@ -45,6 +45,16 @@ The page rewrites these sentences from each new snapshot, so the numbers above w
 
 ![Backing chart](docs/2-backing.png)
 
+## How it meets the judging criteria
+
+| Criterion | In Backed |
+|---|---|
+| Usefulness | Answers what a holder of any of 64 liquid staking tokens actually owns, earns and would get on the way out, and finds where the market's numbers are wrong (CoinGecko pricing three LSTs as if SOL still cost about $105, 152 stale days in a year of JitoSOL history). A wallet's stake is valued at its backing, with the switch to a better pool priced and one signature away. |
+| CoinGecko data at work | CoinGecko's price for every LST, set against the backing read on chain and a real Jupiter exit; a year of CoinGecko history checked day by day against the backing traced back through the year, with the bad days named and left out of every yield. |
+| Execution | Live page; the data job reads every pool every hour in GitHub Actions and the findings are rewritten from each snapshot; any pool account can be re-read and parsed in the browser instead of trusting the snapshot. |
+| Solana integration | The backing is Solana state: stake pool accounts (SPL stake pool, Sanctum, Marinade) parsed directly, epochs from the chain, exits quoted and swaps signed through Jupiter. |
+| Design and demo | One chart shows backing, CoinGecko price and exit price for every token at once; findings written as sentences that can be copied and shared; 2:33 demo linked above. |
+
 ## How CoinGecko's API is used
 
 | Endpoint | What for |
